@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BlokBlack — AI Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Playfair+Display:ital,wght@0,700;1,400&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --black: #000000;
+      --white: #ffffff;
+      --grey-100: #f5f5f5;
+      --grey-200: #e0e0e0;
+      --grey-400: #999999;
+      --grey-600: #555555;
+      --grey-800: #1a1a1a;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--black);
+      color: var(--white);
+      font-family: 'DM Mono', monospace;
+      overflow-x: hidden;
+      cursor: none;
+    }
+
+    /* Custom cursor */
+    .cursor {
+      position: fixed;
+      width: 12px;
+      height: 12px;
+      background: var(--white);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%);
+      transition: transform 0.1s ease, width 0.2s ease, height 0.2s ease, background 0.2s ease;
+      mix-blend-mode: difference;
+    }
+    .cursor-ring {
+      position: fixed;
+      width: 40px;
+      height: 40px;
+      border: 1px solid rgba(255,255,255,0.5);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9998;
+      transform: translate(-50%, -50%);
+      transition: transform 0.15s ease, width 0.3s ease, height 0.3s ease, opacity 0.3s ease;
+    }
+    .cursor.hovered { width: 8px; height: 8px; }
+    .cursor-ring.hovered { width: 60px; height: 60px; opacity: 0.3; }
+
+    /* Noise overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 1000;
+      opacity: 0.4;
+    }
+
+    /* ── HEADER ── */
+    header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 48px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(20px);
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 40px;
+      list-style: none;
+    }
+    .nav-links a {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--grey-400);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--white); }
+
+    /* Logo — right side */
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+    }
+    .logo-mark {
+      width: 36px;
+      height: 36px;
+      background: var(--white);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 3px;
+      padding: 5px;
+      animation: logo-pulse 4s ease-in-out infinite;
+    }
+    .logo-mark span {
+      background: var(--black);
+      display: block;
+    }
+    .logo-mark span:nth-child(1) { animation: block-flicker 4s 0s infinite; }
+    .logo-mark span:nth-child(3) { animation: block-flicker 4s 0.5s infinite; }
+    .logo-mark span:nth-child(4) { animation: block-flicker 4s 1s infinite; }
+
+    @keyframes block-flicker {
+      0%, 90%, 100% { background: var(--black); }
+      45%, 55% { background: var(--white); }
+    }
+    @keyframes logo-pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); }
+      50% { box-shadow: 0 0 20px 2px rgba(255,255,255,0.15); }
+    }
+
+    .logo-text {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 22px;
+      letter-spacing: 0.1em;
+      color: var(--white);
+    }
+
+    /* ── HERO ── */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 140px 48px 80px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Grid lines background */
+    .hero::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 80px 80px;
+      animation: grid-drift 20s linear infinite;
+    }
+    @keyframes grid-drift {
+      0% { background-position: 0 0; }
+      100% { background-position: 80px 80px; }
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--grey-400);
+      border: 1px solid rgba(255,255,255,0.12);
+      padding: 8px 16px;
+      width: fit-content;
+      margin-bottom: 48px;
+      animation: fade-up 0.8s ease both;
+      position: relative;
+      z-index: 1;
+    }
+    .hero-badge::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: var(--white);
+      border-radius: 50%;
+      animation: blink 1.5s ease-in-out infinite;
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    .hero-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(72px, 12vw, 180px);
+      line-height: 0.9;
+      letter-spacing: -0.01em;
+      position: relative;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .hero-title .line {
+      display: block;
+      overflow: hidden;
+    }
+    .hero-title .line span {
+      display: block;
+      animation: slide-up 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .hero-title .line:nth-child(1) span { animation-delay: 0.1s; }
+    .hero-title .line:nth-child(2) span { animation-delay: 0.2s; }
+    .hero-title .line:nth-child(3) span { animation-delay: 0.3s; color: transparent; -webkit-text-stroke: 1px var(--white); }
+
+    .hero-sub {
+      display: flex;
+      align-items: flex-start;
+      gap: 60px;
+      margin-top: 64px;
+      position: relative;
+      z-index: 1;
+      animation: fade-up 1s 0.5s ease both;
+    }
+    .hero-desc {
+      max-width: 360px;
+      font-size: 14px;
+      line-height: 1.8;
+      color: var(--grey-400);
+      font-style: italic;
+    }
+    .hero-cta {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--white);
+      color: var(--black);
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      text-decoration: none;
+      padding: 16px 32px;
+      border: none;
+      cursor: none;
+      transition: all 0.25s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-primary::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--black);
+      transform: translateX(-101%);
+      transition: transform 0.3s cubic-bezier(0.76, 0, 0.24, 1);
+    }
+    .btn-primary:hover { color: var(--white); }
+    .btn-primary:hover::before { transform: translateX(0); }
+    .btn-primary span { position: relative; z-index: 1; }
+    .btn-primary .arrow { transition: transform 0.25s ease; }
+    .btn-primary:hover .arrow { transform: translateX(4px); }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--grey-400);
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      text-decoration: none;
+      cursor: none;
+      transition: color 0.2s;
+    }
+    .btn-ghost:hover { color: var(--white); }
+
+    /* ── MARQUEE ── */
+    .marquee-section {
+      border-top: 1px solid rgba(255,255,255,0.08);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding: 20px 0;
+      overflow: hidden;
+      background: rgba(255,255,255,0.02);
+    }
+    .marquee-track {
+      display: flex;
+      gap: 80px;
+      animation: marquee 25s linear infinite;
+      width: max-content;
+    }
+    .marquee-item {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.3em;
+      color: var(--grey-600);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 80px;
+    }
+    .marquee-item::after {
+      content: '◆';
+      font-size: 8px;
+      color: var(--grey-600);
+    }
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* ── FEATURES ── */
+    .section {
+      padding: 120px 48px;
+    }
+    .section-label {
+      font-size: 10px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--grey-600);
+      margin-bottom: 64px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .section-label::before {
+      content: '';
+      display: block;
+      width: 32px;
+      height: 1px;
+      background: var(--grey-600);
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .feature-card {
+      background: var(--black);
+      padding: 48px 40px;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.3s ease;
+    }
+    .feature-card::before {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0;
+      width: 100%;
+      height: 2px;
+      background: var(--white);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.4s cubic-bezier(0.76, 0, 0.24, 1);
+    }
+    .feature-card:hover { background: rgba(255,255,255,0.03); }
+    .feature-card:hover::before { transform: scaleX(1); }
+
+    .feature-num {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 64px;
+      color: rgba(255,255,255,0.06);
+      line-height: 1;
+      margin-bottom: 24px;
+      transition: color 0.3s;
+    }
+    .feature-card:hover .feature-num { color: rgba(255,255,255,0.12); }
+
+    .feature-icon {
+      width: 40px;
+      height: 40px;
+      border: 1px solid rgba(255,255,255,0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+      font-size: 18px;
+    }
+    .feature-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      letter-spacing: -0.01em;
+    }
+    .feature-desc {
+      font-size: 13px;
+      line-height: 1.8;
+      color: var(--grey-400);
+    }
+
+    /* ── CHAT DEMO ── */
+    .demo-section {
+      padding: 0 48px 120px;
+    }
+    .demo-container {
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.02);
+      max-width: 800px;
+    }
+    .demo-header {
+      padding: 20px 28px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--grey-600);
+    }
+    .demo-header-dots {
+      display: flex;
+      gap: 6px;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      background: rgba(255,255,255,0.15);
+    }
+    .dot:first-child { background: rgba(255,255,255,0.5); }
+
+    .demo-body {
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-height: 300px;
+    }
+
+    .message {
+      display: flex;
+      gap: 16px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+    .message.visible { opacity: 1; transform: translateY(0); }
+
+    .msg-avatar {
+      width: 32px;
+      height: 32px;
+      flex-shrink: 0;
+      background: rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .msg-avatar.agent { background: var(--white); color: var(--black); }
+
+    .msg-content {
+      flex: 1;
+    }
+    .msg-name {
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--grey-600);
+      margin-bottom: 8px;
+    }
+    .msg-text {
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--grey-200);
+    }
+    .msg-text.agent-text { color: var(--white); }
+
+    .typing-indicator {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      padding: 4px 0;
+    }
+    .typing-dot {
+      width: 4px;
+      height: 4px;
+      background: var(--grey-400);
+      border-radius: 50%;
+      animation: typing 1.2s ease-in-out infinite;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typing {
+      0%, 100% { opacity: 0.3; transform: translateY(0); }
+      50% { opacity: 1; transform: translateY(-3px); }
+    }
+
+    .demo-input {
+      padding: 20px 28px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+    .input-field {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      color: var(--white);
+      caret-color: var(--white);
+    }
+    .input-field::placeholder { color: var(--grey-600); }
+    .send-btn {
+      background: var(--white);
+      color: var(--black);
+      border: none;
+      width: 36px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: none;
+      font-size: 16px;
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+    .send-btn:hover { background: var(--grey-200); transform: scale(0.95); }
+
+    /* ── STATS ── */
+    .stats-section {
+      padding: 80px 48px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: rgba(255,255,255,0.08);
+    }
+    .stat-item {
+      background: var(--black);
+      padding: 48px 40px;
+      text-align: center;
+    }
+    .stat-value {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 64px;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+    .stat-label {
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--grey-600);
+    }
+
+    /* ── PRICING ── */
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      margin-top: 48px;
+    }
+    .pricing-card {
+      border: 1px solid rgba(255,255,255,0.1);
+      padding: 40px;
+      position: relative;
+      transition: border-color 0.3s;
+    }
+    .pricing-card:hover { border-color: rgba(255,255,255,0.3); }
+    .pricing-card.featured {
+      background: var(--white);
+      color: var(--black);
+      border-color: var(--white);
+    }
+    .pricing-card.featured .plan-price,
+    .pricing-card.featured .plan-name { color: var(--black); }
+    .pricing-card.featured .plan-desc,
+    .pricing-card.featured .feature-item { color: #555; }
+    .pricing-card.featured .feature-item::before { background: var(--black); }
+
+    .plan-name {
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--grey-400);
+      margin-bottom: 24px;
+    }
+    .pricing-card.featured .plan-name { color: #555; }
+    .plan-price {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 56px;
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+    .plan-period {
+      font-size: 12px;
+      color: var(--grey-600);
+      margin-bottom: 32px;
+    }
+    .pricing-card.featured .plan-period { color: #777; }
+    .feature-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 36px;
+    }
+    .feature-item {
+      font-size: 13px;
+      color: var(--grey-400);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .feature-item::before {
+      content: '';
+      width: 16px;
+      height: 1px;
+      background: var(--grey-600);
+      flex-shrink: 0;
+    }
+
+    .plan-btn {
+      display: block;
+      text-align: center;
+      padding: 14px 24px;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      text-decoration: none;
+      border: 1px solid rgba(255,255,255,0.2);
+      color: var(--white);
+      transition: all 0.25s;
+      cursor: none;
+    }
+    .plan-btn:hover { background: var(--white); color: var(--black); border-color: var(--white); }
+    .pricing-card.featured .plan-btn {
+      background: var(--black);
+      color: var(--white);
+      border-color: var(--black);
+    }
+    .pricing-card.featured .plan-btn:hover { background: #222; }
+
+    /* ── FOOTER ── */
+    footer {
+      padding: 60px 48px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .footer-copy {
+      font-size: 12px;
+      color: var(--grey-600);
+      letter-spacing: 0.05em;
+    }
+    .footer-links {
+      display: flex;
+      gap: 32px;
+      list-style: none;
+    }
+    .footer-links a {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--grey-600);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .footer-links a:hover { color: var(--white); }
+
+    /* ── ANIMATIONS ── */
+    @keyframes fade-up {
+      from { opacity: 0; transform: translateY(24px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes slide-up {
+      from { transform: translateY(110%); }
+      to { transform: translateY(0); }
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(32px);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: var(--black); }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      header { padding: 20px 24px; }
+      .nav-links { display: none; }
+      .hero { padding: 120px 24px 60px; }
+      .hero-sub { flex-direction: column; gap: 32px; }
+      .features-grid { grid-template-columns: 1fr; }
+      .stats-section { grid-template-columns: repeat(2, 1fr); }
+      .pricing-grid { grid-template-columns: 1fr; }
+      .section, .demo-section { padding: 80px 24px; }
+      footer { flex-direction: column; gap: 24px; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Cursor -->
+  <div class="cursor" id="cursor"></div>
+  <div class="cursor-ring" id="cursorRing"></div>
+
+  <!-- Header -->
+  <header>
+    <nav>
+      <ul class="nav-links">
+        <li><a href="#features">Features</a></li>
+        <li><a href="#demo">Demo</a></li>
+        <li><a href="#pricing">Pricing</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </nav>
+    <a href="#" class="logo">
+      <div class="logo-mark">
+        <span></span><span></span>
+        <span></span><span></span>
+      </div>
+      <span class="logo-text">BlokBlack</span>
+    </a>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-badge">AI Agent Platform · Est. 2025</div>
+    <h1 class="hero-title">
+      <span class="line"><span>THINK.</span></span>
+      <span class="line"><span>ACT.</span></span>
+      <span class="line"><span>DELIVER.</span></span>
+    </h1>
+    <div class="hero-sub">
+      <p class="hero-desc">
+        BlokBlack is an autonomous AI agent that reasons, plans, and executes complex tasks — so you can focus on what matters most.
+      </p>
+      <div class="hero-cta">
+        <a href="#demo" class="btn-primary">
+          <span>Start Free Trial</span>
+          <span class="arrow">→</span>
+        </a>
+        <a href="#features" class="btn-ghost">↓ Explore Features</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Marquee -->
+  <div class="marquee-section">
+    <div class="marquee-track">
+      <div class="marquee-item">Autonomous Reasoning</div>
+      <div class="marquee-item">Multi-Step Planning</div>
+      <div class="marquee-item">Real-Time Execution</div>
+      <div class="marquee-item">Zero Latency</div>
+      <div class="marquee-item">Tool Orchestration</div>
+      <div class="marquee-item">Memory Persistence</div>
+      <div class="marquee-item">Adaptive Learning</div>
+      <div class="marquee-item">Autonomous Reasoning</div>
+      <div class="marquee-item">Multi-Step Planning</div>
+      <div class="marquee-item">Real-Time Execution</div>
+      <div class="marquee-item">Zero Latency</div>
+      <div class="marquee-item">Tool Orchestration</div>
+      <div class="marquee-item">Memory Persistence</div>
+      <div class="marquee-item">Adaptive Learning</div>
+    </div>
+  </div>
+
+  <!-- Features -->
+  <section class="section" id="features">
+    <div class="section-label">Core Capabilities</div>
+    <div class="features-grid">
+      <div class="feature-card reveal">
+        <div class="feature-num">01</div>
+        <div class="feature-icon">⬛</div>
+        <h3 class="feature-title">Deep Reasoning</h3>
+        <p class="feature-desc">BlokBlack breaks down ambiguous goals into structured plans and executes each step with precision and context awareness.</p>
+      </div>
+      <div class="feature-card reveal" style="transition-delay:0.1s">
+        <div class="feature-num">02</div>
+        <div class="feature-icon">◈</div>
+        <h3 class="feature-title">Tool Mastery</h3>
+        <p class="feature-desc">Seamlessly integrate with APIs, browsers, code editors, and databases. Your agent uses the right tool at the right moment.</p>
+      </div>
+      <div class="feature-card reveal" style="transition-delay:0.2s">
+        <div class="feature-num">03</div>
+        <div class="feature-icon">◎</div>
+        <h3 class="feature-title">Persistent Memory</h3>
+        <p class="feature-desc">Retain context across sessions. BlokBlack remembers your preferences, past interactions, and ongoing projects.</p>
+      </div>
+      <div class="feature-card reveal" style="transition-delay:0.1s">
+        <div class="feature-num">04</div>
+        <div class="feature-icon">▣</div>
+        <h3 class="feature-title">Parallel Execution</h3>
+        <p class="feature-desc">Run multiple agents simultaneously. Coordinate workflows across teams, systems, and data sources in real time.</p>
+      </div>
+      <div class="feature-card reveal" style="transition-delay:0.2s">
+        <div class="feature-num">05</div>
+        <div class="feature-icon">◐</div>
+        <h3 class="feature-title">Adaptive Learning</h3>
+        <p class="feature-desc">Continuously improves from feedback. BlokBlack evolves its strategies based on outcomes and your explicit guidance.</p>
+      </div>
+      <div class="feature-card reveal" style="transition-delay:0.3s">
+        <div class="feature-num">06</div>
+        <div class="feature-icon">◻</div>
+        <h3 class="feature-title">Enterprise Security</h3>
+        <p class="feature-desc">End-to-end encryption, role-based access control, and full audit logs. Built for teams that can't compromise on trust.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Chat Demo -->
+  <section class="demo-section" id="demo">
+    <div class="section-label">Live Agent Demo</div>
+    <div class="demo-container reveal">
+      <div class="demo-header">
+        <div class="demo-header-dots">
+          <div class="dot"></div>
+          <div class="dot"></div>
+          <div class="dot"></div>
+        </div>
+        BlokBlack Agent — Session Active
+      </div>
+      <div class="demo-body" id="demoBody">
+        <div class="message" id="msg1">
+          <div class="msg-avatar">U</div>
+          <div class="msg-content">
+            <div class="msg-name">You</div>
+            <div class="msg-text">Research the top 3 competitors and summarize their pricing strategies.</div>
+          </div>
+        </div>
+        <div class="message" id="msg2">
+          <div class="msg-avatar agent">B</div>
+          <div class="msg-content">
+            <div class="msg-name">BlokBlack</div>
+            <div class="msg-text agent-text" id="agentText"></div>
+          </div>
+        </div>
+      </div>
+      <div class="demo-input">
+        <input class="input-field" type="text" placeholder="Give BlokBlack a task..." id="userInput"/>
+        <button class="send-btn" id="sendBtn">→</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stats -->
+  <div class="stats-section">
+    <div class="stat-item reveal">
+      <div class="stat-value">99.9%</div>
+      <div class="stat-label">Uptime SLA</div>
+    </div>
+    <div class="stat-item reveal" style="transition-delay:0.1s">
+      <div class="stat-value">2.4M+</div>
+      <div class="stat-label">Tasks Completed</div>
+    </div>
+    <div class="stat-item reveal" style="transition-delay:0.2s">
+      <div class="stat-value">&lt;80ms</div>
+      <div class="stat-label">Avg Response</div>
+    </div>
+    <div class="stat-item reveal" style="transition-delay:0.3s">
+      <div class="stat-value">150+</div>
+      <div class="stat-label">Integrations</div>
+    </div>
+  </div>
+
+  <!-- Pricing -->
+  <section class="section" id="pricing">
+    <div class="section-label">Pricing Plans</div>
+    <div class="pricing-grid">
+      <div class="pricing-card reveal">
+        <div class="plan-name">Starter</div>
+        <div class="plan-price">$0</div>
+        <div class="plan-period">/ month · Free forever</div>
+        <ul class="feature-list">
+          <li class="feature-item">100 agent tasks/month</li>
+          <li class="feature-item">5 tool integrations</li>
+          <li class="feature-item">7-day memory window</li>
+          <li class="feature-item">Community support</li>
+        </ul>
+        <a href="#" class="plan-btn">Get Started</a>
+      </div>
+      <div class="pricing-card featured reveal" style="transition-delay:0.1s">
+        <div class="plan-name">Professional</div>
+        <div class="plan-price">$49</div>
+        <div class="plan-period">/ month · Billed annually</div>
+        <ul class="feature-list">
+          <li class="feature-item">Unlimited agent tasks</li>
+          <li class="feature-item">50 tool integrations</li>
+          <li class="feature-item">Persistent memory</li>
+          <li class="feature-item">Priority support 24/7</li>
+        </ul>
+        <a href="#" class="plan-btn">Start Trial</a>
+      </div>
+      <div class="pricing-card reveal" style="transition-delay:0.2s">
+        <div class="plan-name">Enterprise</div>
+        <div class="plan-price">Custom</div>
+        <div class="plan-period">/ tailored to your scale</div>
+        <ul class="feature-list">
+          <li class="feature-item">Unlimited everything</li>
+          <li class="feature-item">Custom integrations</li>
+          <li class="feature-item">Dedicated infrastructure</li>
+          <li class="feature-item">SLA + compliance</li>
+        </ul>
+        <a href="#contact" class="plan-btn">Contact Sales</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer id="contact">
+    <div class="footer-copy">© 2025 BlokBlack. All rights reserved.</div>
+    <div class="logo" style="margin: 0 auto;">
+      <div class="logo-mark" style="width:28px;height:28px;padding:4px;gap:2px;">
+        <span></span><span></span>
+        <span></span><span></span>
+      </div>
+      <span class="logo-text" style="font-size:18px;">BlokBlack</span>
+    </div>
+    <ul class="footer-links">
+      <li><a href="#">Privacy</a></li>
+      <li><a href="#">Terms</a></li>
+      <li><a href="#">Docs</a></li>
+      <li><a href="#">Blog</a></li>
+    </ul>
+  </footer>
+
+  <script>
+    // Custom cursor
+    const cursor = document.getElementById('cursor');
+    const cursorRing = document.getElementById('cursorRing');
+    let mx = -100, my = -100, rx = -100, ry = -100;
+
+    document.addEventListener('mousemove', e => {
+      mx = e.clientX; my = e.clientY;
+      cursor.style.left = mx + 'px';
+      cursor.style.top = my + 'px';
+    });
+
+    function animateRing() {
+      rx += (mx - rx) * 0.12;
+      ry += (my - ry) * 0.12;
+      cursorRing.style.left = rx + 'px';
+      cursorRing.style.top = ry + 'px';
+      requestAnimationFrame(animateRing);
+    }
+    animateRing();
+
+    document.querySelectorAll('a, button, input').forEach(el => {
+      el.addEventListener('mouseenter', () => { cursor.classList.add('hovered'); cursorRing.classList.add('hovered'); });
+      el.addEventListener('mouseleave', () => { cursor.classList.remove('hovered'); cursorRing.classList.remove('hovered'); });
+    });
+
+    // Scroll reveal
+    const reveals = document.querySelectorAll('.reveal');
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+    }, { threshold: 0.1 });
+    reveals.forEach(r => observer.observe(r));
+
+    // Demo chat animation
+    const agentResponses = [
+      "Understood. Initiating research protocol...\n\n▸ Scanning competitor A — Premium tier starts at $79/mo, usage-based scaling.\n▸ Scanning competitor B — Freemium model, aggressive upsell at task limits.\n▸ Scanning competitor C — Enterprise-first, custom pricing only.\n\nSummary: The market is split between freemium-to-paid funnels and high-touch enterprise sales. BlokBlack's hybrid approach offers a competitive edge.",
+      "On it. Let me break that down into executable steps and run them in parallel across your connected tools.",
+      "Task complete. I've analyzed 847 data points, generated a structured report, and flagged 3 high-priority action items for your review.",
+      "Interesting challenge. I'll deploy a multi-step reasoning chain to tackle this systematically and report back with findings.",
+    ];
+    let responseIndex = 0;
+
+    function typeText(element, text, speed = 18) {
+      let i = 0;
+      element.textContent = '';
+      const lines = text.split('\n');
+      let lineIndex = 0;
+      element.innerHTML = '';
+
+      function typeChar() {
+        if (lineIndex < lines.length) {
+          const line = lines[lineIndex];
+          if (i < line.length) {
+            if (element.children[lineIndex]) {
+              element.children[lineIndex].textContent += line[i];
+            } else {
+              const div = document.createElement('div');
+              div.textContent = line[i];
+              element.appendChild(div);
+            }
+            i++;
+            setTimeout(typeChar, speed);
+          } else {
+            lineIndex++;
+            i = 0;
+            if (lineIndex < lines.length) {
+              const div = document.createElement('div');
+              div.style.height = '4px';
+              element.appendChild(div);
+            }
+            setTimeout(typeChar, speed * 3);
+          }
+        }
+      }
+      typeChar();
+    }
+
+    // Initial demo
+    setTimeout(() => {
+      document.getElementById('msg1').classList.add('visible');
+      setTimeout(() => {
+        document.getElementById('msg2').classList.add('visible');
+        const agentText = document.getElementById('agentText');
+        agentText.innerHTML = '<div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>';
+        setTimeout(() => {
+          typeText(agentText, agentResponses[0]);
+        }, 1500);
+      }, 800);
+    }, 600);
+
+    // Send message
+    function sendMessage() {
+      const input = document.getElementById('userInput');
+      const body = document.getElementById('demoBody');
+      const val = input.value.trim();
+      if (!val) return;
+
+      // User message
+      const userMsg = document.createElement('div');
+      userMsg.className = 'message visible';
+      userMsg.innerHTML = `<div class="msg-avatar">U</div><div class="msg-content"><div class="msg-name">You</div><div class="msg-text">${val}</div></div>`;
+      body.appendChild(userMsg);
+      input.value = '';
+      body.scrollTop = body.scrollHeight;
+
+      // Agent response
+      setTimeout(() => {
+        const agentMsg = document.createElement('div');
+        agentMsg.className = 'message visible';
+        const textId = 'agentReply_' + Date.now();
+        agentMsg.innerHTML = `<div class="msg-avatar agent">B</div><div class="msg-content"><div class="msg-name">BlokBlack</div><div class="msg-text agent-text" id="${textId}"><div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div></div></div>`;
+        body.appendChild(agentMsg);
+        body.scrollTop = body.scrollHeight;
+
+        setTimeout(() => {
+          responseIndex = (responseIndex + 1) % agentResponses.length;
+          typeText(document.getElementById(textId), agentResponses[responseIndex]);
+          body.scrollTop = body.scrollHeight;
+        }, 1200);
+      }, 400);
+    }
+
+    document.getElementById('sendBtn').addEventListener('click', sendMessage);
+    document.getElementById('userInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendMessage(); });
+  </script>
+</body>
+</html>
